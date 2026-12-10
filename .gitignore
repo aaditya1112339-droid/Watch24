@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+secret.env
+*.secret.env
+!.env.example
+!secret.env.example
+data/
+.aistudio/

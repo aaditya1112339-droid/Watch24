@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "Country": {
+      "title": "Country",
+      "description": "Country master metadata and verified indicator snapshot.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "iso3": { "type": "string", "minLength": 3, "maxLength": 4 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "capital": { "type": "string", "maxLength": 120 },
+        "region": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "region"]
+    },
+    "AdminRegion": {
+      "title": "AdminRegion",
+      "description": "Sub-national province, state, division, or atoll group inside a country.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "adminType": { "type": "string", "maxLength": 40 },
+        "capitalCity": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "countryCode", "name", "adminType"]
+    },
+    "Locality": {
+      "title": "Locality",
+      "description": "City, municipality, or district locality linked to an administrative region.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "adminRegionId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "district": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "countryCode", "adminRegionId", "name"]
+    },
+    "Publisher": {
+      "title": "Publisher",
+      "description": "News publisher or official newsroom registered in the discovery and validation network.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "adminRegion": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 64 },
+        "status": {
+          "type": "string",
+          "enum": ["DISCOVERED", "PENDING_REVIEW", "VERIFIED", "ACTIVE", "FAILED", "DISABLED"]
+        },
+        "feedUrl": { "type": "string", "maxLength": 500 },
+        "websiteUrl": { "type": "string", "maxLength": 500 },
+        "language": { "type": "string", "maxLength": 12 },
+        "reliabilityScore": { "type": "number" },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["id", "name", "countryCode", "status", "feedUrl", "language", "enabled"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Collected news article with geographic scope, ranking metadata, and reporting provenance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "url": { "type": "string", "maxLength": 800 },
+        "publisher": { "type": "string", "maxLength": 160 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "adminRegion": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 64 },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "url", "publisher", "category", "publishedAt"]
+    },
+    "EventCluster": {
+      "title": "EventCluster",
+      "description": "Clustered event combining related reports, timeline timestamps, and corroboration metrics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "severity": { "type": "string", "enum": ["Major", "Moderate", "Minor"] },
+        "status": { "type": "string", "enum": ["developing", "active", "resolved"] },
+        "sourceCount": { "type": "number" }
+      },
+      "required": ["id", "title", "countryCode", "severity", "sourceCount"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "User location preference (country/province/city), detection opt-in state, language, and topic interests.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "adminRegion": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 120 },
+        "preferredLanguage": { "type": "string", "maxLength": 40 },
+        "locationDetectionEnabled": { "type": "boolean" },
+        "interests": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "countryCode", "locationDetectionEnabled", "interests", "updatedAt"]
+    },
+    "SavedArticle": {
+      "title": "SavedArticle",
+      "description": "User-bookmarked news article reference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "articleId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "url": { "type": "string", "maxLength": 800 },
+        "publisher": { "type": "string", "maxLength": 160 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "category": { "type": "string", "maxLength": 64 },
+        "publishedAt": { "type": "string", "maxLength": 64 },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "articleId", "title", "url", "publisher", "savedAt"]
+    },
+    "SourceHealth": {
+      "title": "SourceHealth",
+      "description": "Health telemetry and latency log for monitored feed endpoints.",
+      "type": "object",
+      "properties": {
+        "sourceId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "status": { "type": "string", "enum": ["ok", "error", "pending"] },
+        "latencyMs": { "type": "number" },
+        "checkedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourceId", "status", "checkedAt"]
+    },
+    "CollectionJob": {
+      "title": "CollectionJob",
+      "description": "Regional discovery or ingestion job audit record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "region": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["running", "completed", "failed"] },
+        "startedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "region", "status", "startedAt"]
+    }
+  },
+  "firestore": {
+    "/countries/{countryId}": {
+      "schema": { "$ref": "#/entities/Country" },
+      "description": "Global country reference records."
+    },
+    "/admin_regions/{regionId}": {
+      "schema": { "$ref": "#/entities/AdminRegion" },
+      "description": "Sub-national province/state/division records."
+    },
+    "/localities/{localityId}": {
+      "schema": { "$ref": "#/entities/Locality" },
+      "description": "City, district, and municipality locality records."
+    },
+    "/publishers/{publisherId}": {
+      "schema": { "$ref": "#/entities/Publisher" },
+      "description": "Global news publisher and discovery validation records."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Collected geo-tagged news articles."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EventCluster" },
+      "description": "Clustered event timelines and corroboration summaries."
+    },
+    "/user_preferences/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "Per-user location preference, language, and topic interests (private to owner)."
+    },
+    "/saved_articles/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedArticle" },
+      "description": "Per-user saved news articles (private to owner)."
+    },
+    "/source_health/{healthId}": {
+      "schema": { "$ref": "#/entities/SourceHealth" },
+      "description": "Admin-managed publisher feed health telemetry."
+    },
+    "/collection_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/CollectionJob" },
+      "description": "Admin-managed regional collection & discovery job logs."
+    }
+  }
+}

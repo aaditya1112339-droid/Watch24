@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bhimlamasuraj@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserPreference(data) {
+      return data.keys().hasAll(['userId', 'countryCode', 'locationDetectionEnabled', 'interests', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'countryCode', 'adminRegion', 'city', 'preferredLanguage', 'locationDetectionEnabled', 'interests', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 8
+        && (!('adminRegion' in data) || (data.adminRegion is string && data.adminRegion.size() <= 120))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 120))
+        && (!('preferredLanguage' in data) || (data.preferredLanguage is string && data.preferredLanguage.size() <= 40))
+        && data.locationDetectionEnabled is bool
+        && data.interests is list && data.interests.size() <= 21
+        && (data.interests.size() == 0 || data.interests[0] is string)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSavedArticle(data) {
+      return data.keys().hasAll(['userId', 'articleId', 'title', 'url', 'publisher', 'savedAt'])
+        && data.keys().hasOnly(['userId', 'articleId', 'title', 'url', 'publisher', 'countryCode', 'countryName', 'category', 'publishedAt', 'savedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.articleId)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 400
+        && data.url is string && data.url.size() > 8 && data.url.size() <= 800
+        && data.publisher is string && data.publisher.size() > 0 && data.publisher.size() <= 160
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 8))
+        && (!('countryName' in data) || (data.countryName is string && data.countryName.size() <= 120))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 64))
+        && (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 64))
+        && data.savedAt == request.time;
+    }
+
+    function isValidPublisher(data) {
+      return data.keys().hasAll(['id', 'name', 'countryCode', 'status', 'feedUrl', 'language', 'enabled'])
+        && data.keys().hasOnly(['id', 'name', 'countryCode', 'countryName', 'region', 'adminRegion', 'district', 'city', 'municipality', 'category', 'status', 'feedType', 'feedUrl', 'websiteUrl', 'language', 'languageName', 'reliabilityScore', 'enabled', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 8
+        && data.status in ['DISCOVERED', 'PENDING_REVIEW', 'VERIFIED', 'ACTIVE', 'FAILED', 'DISABLED']
+        && data.feedUrl is string && data.feedUrl.size() <= 500
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 12
+        && data.enabled is bool;
+    }
+
+    // Private per-user preferences (no blanket read/list; PII isolated)
+    match /user_preferences/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) && isValidUserPreference(incoming());
+      allow update: if isValidId(userId) && isVerifiedUser() && isOwner(userId)
+        && isValidUserPreference(incoming())
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['countryCode', 'adminRegion', 'city', 'preferredLanguage', 'locationDetectionEnabled', 'interests', 'updatedAt']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Private per-user saved articles (list enforces resource.data.userId == request.auth.uid)
+    match /saved_articles/{savedId} {
+      allow get: if isValidId(savedId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(savedId) && isVerifiedUser() && isValidSavedArticle(incoming());
+      allow update: if false;
+      allow delete: if isValidId(savedId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Public geographic reference collections (admin-managed writes only)
+    match /countries/{countryId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    match /admin_regions/{regionId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    match /localities/{localityId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    // Public publisher directory (admin-managed writes with strict validation)
+    match /publishers/{publisherId} {
+      allow get: if isValidId(publisherId);
+      allow list: if resource.data.enabled == true || isAdmin();
+      allow create: if isValidId(publisherId) && isAdmin() && isValidPublisher(incoming());
+      allow update: if isValidId(publisherId) && isAdmin() && isValidPublisher(incoming());
+      allow delete: if isValidId(publisherId) && isAdmin();
+    }
+
+    // Public intelligence feeds (admin/backend writes only)
+    match /articles/{articleId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    // Operational telemetry restricted to admins
+    match /source_health/{healthId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /collection_jobs/{jobId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
